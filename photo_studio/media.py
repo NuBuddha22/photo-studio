@@ -12,9 +12,28 @@ from PIL import Image, ImageOps
 
 from .effects import Effect, apply_effects
 
-IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
-VIDEO_EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
-EXPORT_EXTENSIONS = IMAGE_EXTENSIONS | {".gif", ".mp4"}
+IMAGE_EXTENSIONS = {
+    ".bmp",
+    ".heic",
+    ".heif",
+    ".jpeg",
+    ".jpg",
+    ".png",
+    ".tif",
+    ".tiff",
+    ".webp",
+}
+VIDEO_EXTENSIONS = {".avi", ".gif", ".mkv", ".mov", ".mp4", ".webm", ".m4v"}
+EXPORT_EXTENSIONS = {".bmp", ".gif", ".jpeg", ".jpg", ".mp4", ".png", ".webp"}
+
+
+def media_type(path: str | Path) -> str | None:
+    extension = Path(path).suffix.lower()
+    if extension in IMAGE_EXTENSIONS:
+        return "image"
+    if extension in VIDEO_EXTENSIONS:
+        return "video"
+    return None
 
 
 @dataclass

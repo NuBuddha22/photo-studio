@@ -14,6 +14,7 @@ from photo_studio.media import (
     load_image,
     load_media,
     load_video,
+    media_type,
 )
 
 
@@ -78,6 +79,37 @@ class MediaTests(unittest.TestCase):
         destination = self.root / "direct.jpg"
         export_image(self.frames[0], destination)
         self.assertTrue(destination.exists())
+
+
+class MediaTypeTests(unittest.TestCase):
+    def test_image_files(self):
+        for path in (
+            "photo.jpg",
+            "photo.JPEG",
+            "photo.png",
+            "photo.webp",
+            "photo.bmp",
+            "photo.tiff",
+            "photo.heic",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(media_type(path), "image")
+
+    def test_video_files(self):
+        for path in (
+            "movie.mp4",
+            "movie.MOV",
+            "movie.avi",
+            "movie.mkv",
+            "movie.webm",
+            "movie.gif",
+        ):
+            with self.subTest(path=path):
+                self.assertEqual(media_type(path), "video")
+
+    def test_unknown_files(self):
+        self.assertIsNone(media_type("notes.txt"))
+        self.assertIsNone(media_type("archive.zip"))
 
 
 if __name__ == "__main__":
