@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from PySide6.QtCore import Qt, QTimer, QUrl
+from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtMultimediaWidgets import QVideoWidget
@@ -118,6 +118,8 @@ class MainWindow(QMainWindow):
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image_label.setMinimumSize(640, 360)
         self.video_widget = QVideoWidget()
+        self.video_widget.installEventFilter(self)
+        self.image_label.installEventFilter(self)
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self.image_label)
@@ -140,6 +142,9 @@ class MainWindow(QMainWindow):
         self.open_image_button.clicked.connect(self.open_image)
         self.open_video_button = QPushButton("Open Video…")
         self.open_video_button.clicked.connect(self.open_video)
+        self.save_button = QPushButton("Save Picture…")
+        self.save_button.clicked.connect(self.save_picture)
+        self.save_button.setEnabled(False)
         self.play_button = QPushButton("Play")
         self.play_button.clicked.connect(self.toggle_playback)
         self.play_button.setEnabled(False)
@@ -153,6 +158,7 @@ class MainWindow(QMainWindow):
         controls = QHBoxLayout()
         controls.addWidget(self.open_image_button)
         controls.addWidget(self.open_video_button)
+        controls.addWidget(self.save_button)
         controls.addWidget(self.play_button)
         controls.addWidget(self.stop_button)
         controls.addWidget(self.export_button)
@@ -257,6 +263,36 @@ class MainWindow(QMainWindow):
         if path:
             self.load_path(path)
 
+    def save_picture(self):
+        if self.current_kind == "image" and self.source_image is not None:
+            self.apply_image_preview()
+        if self.current_pixmap.isNull():
+            return
+        path, selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Save Picture",
+            "",
+            "PNG (*.png);;JPEG (*.jpg *.jpeg)",
+        )
+        if not path:
+            return
+        if not Path(path).suffix:
+            path += ".png" if selected_filter.startswith("PNG") else ".jpg"
+        if not self.current_pixmap.save(path):
+            QMessageBox.warning(self, "Save error", f"Could not save image:\n{path}")
+            return
+        self.statusBar().showMessage(f"Saved: {Path(path).name}")
+
+    def eventFilter(self, watched, event):
+        if (
+            watched in (self.video_widget, self.image_label)
+            and self.current_kind == "video"
+            and event.type() == QEvent.Type.MouseButtonPress
+        ):
+            self.toggle_playback()
+            return True
+        return super().eventFilter(watched, event)
+
     def load_path(self, path):
         kind = media_type(path)
         if kind is None:
@@ -280,6 +316,7 @@ class MainWindow(QMainWindow):
             self.side_tabs.setCurrentWidget(self.filter_panel)
             self.stack.setCurrentWidget(self.image_label)
             self.reset_adjustments()
+            self.save_button.setEnabled(True)
             self.play_button.setEnabled(False)
             self.stop_button.setEnabled(False)
             self.export_button.setEnabled(True)
@@ -293,6 +330,7 @@ class MainWindow(QMainWindow):
         self.effect_video_media = None
         self.effect_video_active = False
         self.effect_video_timer.stop()
+        self.save_button.setEnabled(False)
         self.current_pixmap = QPixmap()
         self.side_tabs.show()
         self.side_tabs.setCurrentWidget(self.effects_panel)

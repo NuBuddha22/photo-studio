@@ -1,6 +1,8 @@
 # Photo Studio
 
-Photo Studio is a Windows 11 desktop app for playful photo and video effects. It combines a Qt image editor with real-time previews, stackable and reorderable effects, presets, randomization, manual parameter controls, and media export.
+Photo Studio is a Windows 11 desktop app for playful photo and video effects. It combines a Qt image editor with real-time previews, stackable and reorderable effects, presets, randomization, manual parameter controls, image saving, and media export.
+
+Early development. Stage 2 adds photo editing tools, real-time image filters, image saving, and click-to-toggle video playback.
 
 ## Features
 
@@ -12,7 +14,8 @@ Photo Studio is a Windows 11 desktop app for playful photo and video effects. It
 - Add, remove, and reorder effects in a stack.
 - Use presets or generate a random effect combination.
 - Adjust effect parameters with spin boxes.
-- Play, pause, and stop video previews, including effects-enabled previews.
+- Save the current edited image as PNG or JPG with **Save Picture**.
+- Play, pause, and stop video previews, including effects-enabled previews; click the video preview to play or pause it.
 - Export PNG, JPEG, BMP, WebP, GIF, and MP4 files.
 
 Video previews use a smaller frame sample for responsiveness. GIF and MP4 exports process the full source video.
@@ -46,9 +49,12 @@ You can also start it with `py main.py`. The `imageio-ffmpeg` package supplies t
 
 1. Click **Open Image** or **Open Video**.
 2. Use the **Filters** tab to edit an image or adjust its color and filter settings.
-3. Use the **Effects** tab to choose a preset, randomize an effect combination, or add effects individually.
-4. Select an effect in the stack to adjust its parameters. Use **Up** and **Down** to change the effect order.
-5. Click **Export** and choose a destination. Video previews can be played, paused, and stopped with the playback controls.
+3. Use **Save Picture** to save the current edited image as PNG or JPG.
+4. Use the **Effects** tab to choose a preset, randomize an effect combination, or add effects individually.
+5. Select an effect in the stack to adjust its parameters. Use **Up** and **Down** to change the effect order.
+6. Click **Export** and choose a destination. Video previews can be played, paused, and stopped with the playback controls or by clicking the preview.
+
+Codec support depends on your Windows installation.
 
 ## Tests
 
