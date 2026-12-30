@@ -4,7 +4,7 @@ A Windows 11 desktop app for playful, real-time photo and video effects.
 
 ## Status
 
-Early development. Stage 2 adds photo editing tools and real-time image filters.
+Early development. Stage 2 adds photo editing tools, real-time image filters, image saving, and click-to-toggle video playback.
 
 ## Stage 1: basic viewer
 
@@ -23,6 +23,7 @@ py main.py
 
 - **Open Image…** opens and previews a photo.
 - **Open Video…** opens a video with play, pause, and stop controls.
+- Click the video preview to play or pause it.
 - Codec support depends on your Windows installation.
 
 ### Tests
@@ -37,6 +38,7 @@ Open an image to enable the editing panel.
 
 - Rotate left/right, flip horizontally/vertically, straighten, resize, and crop.
 - Choose a real-time filter and adjust brightness, contrast, saturation, temperature, tint, and vignette.
+- **Save Picture…** saves the current edited image and asks for PNG or JPG.
 - **Reset Adjustments** restores the default color and filter settings.
 
 ## Proposed features
