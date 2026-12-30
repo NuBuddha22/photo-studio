@@ -1,51 +1,76 @@
 # Photo Studio
 
-A Windows 11 desktop app for playful, real-time photo and video effects.
-
-## Status
+Photo Studio is a Windows 11 desktop app for playful photo and video effects. It combines a Qt image editor with real-time previews, stackable and reorderable effects, presets, randomization, manual parameter controls, image saving, and media export.
 
 Early development. Stage 2 adds photo editing tools, real-time image filters, image saving, and click-to-toggle video playback.
 
-## Stage 1: basic viewer
+## Features
 
-### Requirements
+- Open PNG, JPEG, BMP, and WebP images.
+- Open MP4, MOV, MKV, WebM, AVI, and M4V videos.
+- Rotate, flip, straighten, resize, and crop images.
+- Apply real-time color and stylized filters with adjustable brightness, contrast, saturation, temperature, tint, and vignette.
+- Apply brightness, contrast, saturation, RGB shift, slice glitch, pixelate, kaleidoscope, VHS, datamosh, posterize, and noise effects.
+- Add, remove, and reorder effects in a stack.
+- Use presets or generate a random effect combination.
+- Adjust effect parameters with spin boxes.
+- Save the current edited image as PNG or JPG with **Save Picture**.
+- Play, pause, and stop video previews, including effects-enabled previews; click the video preview to play or pause it.
+- Export PNG, JPEG, BMP, WebP, GIF, and MP4 files.
 
-- Python 3.10 or newer
+Video previews use a smaller frame sample for responsiveness. GIF and MP4 exports process the full source video.
 
-### Install and run
+## Setup on Windows 11
+
+1. Install Python 3.10 or newer from [python.org](https://www.python.org/downloads/).
+2. Open PowerShell in this repository folder.
+3. Create and activate a virtual environment:
+
+   ```powershell
+   py -m venv .venv
+   .venv\Scripts\Activate.ps1
+   ```
+
+4. Install the app dependencies:
+
+   ```powershell
+   python -m pip install -r requirements.txt
+   ```
+
+5. Start Photo Studio:
+
+   ```powershell
+   python -m photo_studio
+   ```
+
+You can also start it with `py main.py`. The `imageio-ffmpeg` package supplies the FFmpeg executable used for video decoding and encoding, so FFmpeg does not need to be installed separately.
+
+## Usage
+
+1. Click **Open Image** or **Open Video**.
+2. Use the **Filters** tab to edit an image or adjust its color and filter settings.
+3. Use **Save Picture** to save the current edited image as PNG or JPG.
+4. Use the **Effects** tab to choose a preset, randomize an effect combination, or add effects individually.
+5. Select an effect in the stack to adjust its parameters. Use **Up** and **Down** to change the effect order.
+6. Click **Export** and choose a destination. Video previews can be played, paused, and stopped with the playback controls or by clicking the preview.
+
+Codec support depends on your Windows installation.
+
+## Tests
+
+Run the effects, image-processing, and media tests with:
 
 ```powershell
-py -m pip install -r requirements.txt
-py main.py
+python -m unittest discover -s tests -v
 ```
 
-### Use
-
-- **Open Image…** opens and previews a photo.
-- **Open Video…** opens a video with play, pause, and stop controls.
-- Click the video preview to play or pause it.
-- Codec support depends on your Windows installation.
-
-### Tests
-
-```powershell
-py -m unittest discover -s tests
-```
-
-## Stage 2: photo editing
-
-Open an image to enable the editing panel.
-
-- Rotate left/right, flip horizontally/vertically, straighten, resize, and crop.
-- Choose a real-time filter and adjust brightness, contrast, saturation, temperature, tint, and vignette.
-- **Save Picture…** saves the current edited image and asks for PNG or JPG.
-- **Reset Adjustments** restores the default color and filter settings.
+The tests cover deterministic effects, preset and random-effect validation, image editing, image loading, GIF export, MP4 encoding, video decoding, and frame sampling.
 
 ## Proposed features
 
-The full target feature set is listed below. Stages 1 and 2 are implemented; the remaining features are still proposed.
+The following features are still proposed rather than implemented:
 
-### Filters and effects (real-time)
+### Filters and effects
 
 - **Color:** saturation, contrast, brightness, temperature, tint, and vignette.
 - **Stylized:** cartoon/cartoon outline, watercolor, sketch, pixelate, glitch, vaporwave, retro film, and dreamy bloom.

@@ -1,6 +1,8 @@
 import sys
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
 from PySide6.QtCore import QEvent, Qt, QTimer, QUrl
 from PySide6.QtGui import QPixmap
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
@@ -23,10 +25,12 @@ from PySide6.QtWidgets import (
     QSlider,
     QSpinBox,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from .effects_panel import EffectsPanel
 from .image_processing import (
     FILTER_NAMES,
     crop_image as crop_array,
@@ -36,7 +40,7 @@ from .image_processing import (
     rotate90 as rotate90_array,
     rotate_image as rotate_array,
 )
-from .media import media_type
+from .media import Media, export_media, load_video, media_type
 from .qt_image import array_to_pixmap, pixmap_to_array
 
 IMAGE_FILTER = "Images (*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff *.heic *.heif)"
@@ -104,12 +108,18 @@ class MainWindow(QMainWindow):
         self.source_image = None
         self.current_pixmap = QPixmap()
         self.color_sliders = {}
+        self.current_path: str | None = None
+        self.current_kind: str | None = None
+        self.effect_video_media: Media | None = None
+        self.effect_video_index = 0
+        self.effect_video_active = False
 
         self.image_label = QLabel("Open an image or video to begin.")
         self.image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.image_label.setMinimumSize(640, 360)
         self.video_widget = QVideoWidget()
         self.video_widget.installEventFilter(self)
+        self.image_label.installEventFilter(self)
 
         self.stack = QStackedWidget()
         self.stack.addWidget(self.image_label)
@@ -125,6 +135,8 @@ class MainWindow(QMainWindow):
         self.preview_timer = QTimer(self)
         self.preview_timer.setSingleShot(True)
         self.preview_timer.timeout.connect(self.apply_image_preview)
+        self.effect_video_timer = QTimer(self)
+        self.effect_video_timer.timeout.connect(self.advance_effect_video)
 
         self.open_image_button = QPushButton("Open Image…")
         self.open_image_button.clicked.connect(self.open_image)
@@ -139,6 +151,9 @@ class MainWindow(QMainWindow):
         self.stop_button = QPushButton("Stop")
         self.stop_button.clicked.connect(self.stop_playback)
         self.stop_button.setEnabled(False)
+        self.export_button = QPushButton("Export…")
+        self.export_button.clicked.connect(self.export_file)
+        self.export_button.setEnabled(False)
 
         controls = QHBoxLayout()
         controls.addWidget(self.open_image_button)
@@ -146,14 +161,20 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.save_button)
         controls.addWidget(self.play_button)
         controls.addWidget(self.stop_button)
+        controls.addWidget(self.export_button)
         controls.addStretch()
 
         self.filter_panel = self.create_filter_panel()
-        self.filter_panel.hide()
+        self.effects_panel = EffectsPanel(self)
+        self.effects_panel.effects_changed.connect(self.on_effects_changed)
+        self.side_tabs = QTabWidget()
+        self.side_tabs.addTab(self.filter_panel, "Filters")
+        self.side_tabs.addTab(self.effects_panel, "Effects")
+        self.side_tabs.hide()
 
         content = QHBoxLayout()
         content.addWidget(self.stack, 1)
-        content.addWidget(self.filter_panel)
+        content.addWidget(self.side_tabs)
 
         layout = QVBoxLayout()
         layout.addLayout(controls)
@@ -243,6 +264,8 @@ class MainWindow(QMainWindow):
             self.load_path(path)
 
     def save_picture(self):
+        if self.current_kind == "image" and self.source_image is not None:
+            self.apply_image_preview()
         if self.current_pixmap.isNull():
             return
         path, selected_filter = QFileDialog.getSaveFileName(
@@ -261,7 +284,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Saved: {Path(path).name}")
 
     def eventFilter(self, watched, event):
-        if watched is self.video_widget and event.type() == QEvent.Type.MouseButtonPress:
+        if (
+            watched in (self.video_widget, self.image_label)
+            and self.current_kind == "video"
+            and event.type() == QEvent.Type.MouseButtonPress
+        ):
             self.toggle_playback()
             return True
         return super().eventFilter(watched, event)
@@ -272,50 +299,138 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Unsupported file", "Choose an image or video file.")
             return
 
+        resolved = str(Path(path).resolve())
         if kind == "image":
             pixmap = QPixmap(path)
             if pixmap.isNull():
                 QMessageBox.warning(self, "Image error", f"Could not open image:\n{path}")
                 return
             self.player.stop()
+            self.effect_video_timer.stop()
+            self.effect_video_active = False
+            self.effect_video_media = None
+            self.current_path = resolved
+            self.current_kind = kind
             self.source_image = pixmap_to_array(pixmap)
-            self.filter_panel.show()
+            self.side_tabs.show()
+            self.side_tabs.setCurrentWidget(self.filter_panel)
             self.stack.setCurrentWidget(self.image_label)
             self.reset_adjustments()
             self.save_button.setEnabled(True)
             self.play_button.setEnabled(False)
             self.stop_button.setEnabled(False)
+            self.export_button.setEnabled(True)
             self.statusBar().showMessage(f"Image: {Path(path).name}")
             return
 
         self.player.stop()
         self.source_image = None
-        self.filter_panel.hide()
+        self.current_path = resolved
+        self.current_kind = kind
+        self.effect_video_media = None
+        self.effect_video_active = False
+        self.effect_video_timer.stop()
         self.save_button.setEnabled(False)
         self.current_pixmap = QPixmap()
+        self.side_tabs.show()
+        self.side_tabs.setCurrentWidget(self.effects_panel)
         self.stack.setCurrentWidget(self.video_widget)
-        self.player.setSource(QUrl.fromLocalFile(str(Path(path).resolve())))
+        self.player.setSource(QUrl.fromLocalFile(resolved))
         self.player.play()
         self.play_button.setEnabled(True)
         self.stop_button.setEnabled(True)
+        self.export_button.setEnabled(True)
         self.statusBar().showMessage(f"Video: {Path(path).name}")
+        self.update_effect_video_preview()
 
     def schedule_preview(self):
         if self.source_image is not None:
             self.preview_timer.start(150)
 
-    def apply_image_preview(self):
+    def on_effects_changed(self):
+        if self.current_kind == "video":
+            self.update_effect_video_preview()
+        else:
+            self.schedule_preview()
+
+    def render_image_with_effects(self):
         if self.source_image is None:
-            return
+            return None
         settings = {name: slider.value() for name, slider in self.color_sliders.items()}
         processed = process_image(
             self.source_image,
             filter_name=self.filter_selector.currentText(),
             **settings,
         )
+        return self.effects_panel.apply_to_array(processed)
+
+    def apply_image_preview(self):
+        processed = self.render_image_with_effects()
+        if processed is None:
+            return
         self.current_pixmap = array_to_pixmap(processed)
         self.stack.setCurrentWidget(self.image_label)
         self.update_image_pixmap()
+
+    def update_effect_video_preview(self):
+        if self.current_kind != "video" or not self.current_path:
+            return
+        if not self.effects_panel.effects:
+            self.deactivate_effect_video_preview()
+            return
+        if self.effect_video_media is None or self.effect_video_media.source_path != self.current_path:
+            try:
+                self.effect_video_media = load_video(self.current_path)
+            except Exception as exc:
+                self.effect_video_active = False
+                self.effect_video_timer.stop()
+                self.stack.setCurrentWidget(self.video_widget)
+                QMessageBox.warning(self, "Video effects preview", str(exc))
+                return
+            self.effect_video_index = 0
+        self.effect_video_active = True
+        self.stack.setCurrentWidget(self.image_label)
+        self.render_effect_video_frame()
+        self.sync_effect_video_timer()
+
+    def deactivate_effect_video_preview(self):
+        self.effect_video_timer.stop()
+        self.effect_video_active = False
+        if self.current_kind == "video":
+            self.stack.setCurrentWidget(self.video_widget)
+
+    def render_effect_video_frame(self):
+        if not self.effect_video_active or self.effect_video_media is None:
+            return
+        frames = self.effect_video_media.frames
+        if not frames:
+            return
+        self.effect_video_index = min(self.effect_video_index, len(frames) - 1)
+        frame = frames[self.effect_video_index]
+        previous = frames[self.effect_video_index - 1] if self.effect_video_index > 0 else None
+        result = self.effects_panel.apply_to_image(frame, self.effect_video_index, previous)
+        self.current_pixmap = array_to_pixmap(np.asarray(result))
+        self.stack.setCurrentWidget(self.image_label)
+        self.update_image_pixmap()
+
+    def sync_effect_video_timer(self):
+        if not self.effect_video_active or self.effect_video_media is None:
+            self.effect_video_timer.stop()
+            return
+        if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+            delay = max(20, round(1000 / max(self.effect_video_media.fps, 1)))
+            self.effect_video_timer.start(delay)
+        else:
+            self.effect_video_timer.stop()
+
+    def advance_effect_video(self):
+        if not self.effect_video_active or self.effect_video_media is None:
+            return
+        frame_count = len(self.effect_video_media.frames)
+        if not frame_count:
+            return
+        self.effect_video_index = (self.effect_video_index + 1) % frame_count
+        self.render_effect_video_frame()
 
     def change_source(self, operation, *args, **kwargs):
         if self.source_image is None:
@@ -393,20 +508,67 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self.update_image_pixmap()
 
+    def export_file(self):
+        if not self.current_path or not self.current_kind:
+            QMessageBox.information(self, "Nothing to export", "Open an image or video first.")
+            return
+        path, selected_filter = QFileDialog.getSaveFileName(
+            self,
+            "Export media",
+            "",
+            "PNG (*.png);;JPEG (*.jpg);;GIF (*.gif);;MP4 (*.mp4)",
+        )
+        if not path:
+            return
+        destination = Path(path)
+        if not destination.suffix:
+            if "GIF" in selected_filter:
+                destination = destination.with_suffix(".gif")
+            elif "MP4" in selected_filter:
+                destination = destination.with_suffix(".mp4")
+            elif "JPEG" in selected_filter:
+                destination = destination.with_suffix(".jpg")
+            else:
+                destination = destination.with_suffix(".png")
+        self.statusBar().showMessage("Exporting...")
+        try:
+            if self.current_kind == "image":
+                rendered = self.render_image_with_effects()
+                if rendered is None:
+                    return
+                media = Media("image", self.current_path, [Image.fromarray(rendered)], 1.0)
+                export_media(media, [], destination)
+            else:
+                media = load_video(self.current_path)
+                current_frame = self.effect_video_index if self.effect_video_active else 0
+                export_media(media, self.effects_panel.effects, destination, current_frame)
+        except Exception as exc:
+            self.statusBar().showMessage("Export failed")
+            QMessageBox.warning(self, "Export failed", str(exc))
+            return
+        self.statusBar().showMessage(f"Exported: {destination.name}")
+
     def toggle_playback(self):
         if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
             self.player.pause()
         else:
             self.player.play()
+        self.sync_effect_video_timer()
 
     def stop_playback(self):
+        self.effect_video_timer.stop()
         self.player.stop()
+        if self.effect_video_active:
+            self.effect_video_index = 0
+            self.render_effect_video_frame()
 
     def update_playback_button(self, state):
         if state == QMediaPlayer.PlaybackState.PlayingState:
             self.play_button.setText("Pause")
         else:
             self.play_button.setText("Play")
+        if hasattr(self, "effect_video_timer"):
+            self.sync_effect_video_timer()
 
     def show_player_error(self, _error, error_string):
         self.statusBar().showMessage("Playback error")
