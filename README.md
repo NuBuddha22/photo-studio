@@ -4,7 +4,7 @@ A Windows 11 desktop app for playful, real-time photo and video effects.
 
 ## Status
 
-Early development. Stage 1 provides basic image preview and video playback.
+Early development. Stage 2 adds photo editing tools and real-time image filters.
 
 ## Stage 1: basic viewer
 
@@ -31,9 +31,17 @@ py main.py
 py -m unittest discover -s tests
 ```
 
+## Stage 2: photo editing
+
+Open an image to enable the editing panel.
+
+- Rotate left/right, flip horizontally/vertically, straighten, resize, and crop.
+- Choose a real-time filter and adjust brightness, contrast, saturation, temperature, tint, and vignette.
+- **Reset Adjustments** restores the default color and filter settings.
+
 ## Proposed features
 
-The following is the full target feature set. Stage 1 implements basic image importing/preview and video playback; the remaining features are still proposed.
+The full target feature set is listed below. Stages 1 and 2 are implemented; the remaining features are still proposed.
 
 ### Filters and effects (real-time)
 
