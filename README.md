@@ -4,11 +4,36 @@ A Windows 11 desktop app for playful, real-time photo and video effects.
 
 ## Status
 
-Early development. Setup and usage instructions will be added with the app.
+Early development. Stage 1 provides basic image preview and video playback.
+
+## Stage 1: basic viewer
+
+### Requirements
+
+- Python 3.10 or newer
+
+### Install and run
+
+```powershell
+py -m pip install -r requirements.txt
+py main.py
+```
+
+### Use
+
+- **Open Image…** opens and previews a photo.
+- **Open Video…** opens a video with play, pause, and stop controls.
+- Codec support depends on your Windows installation.
+
+### Tests
+
+```powershell
+py -m unittest discover -s tests
+```
 
 ## Proposed features
 
-The following feature set is proposed and has not been implemented yet.
+The following is the full target feature set. Stage 1 implements basic image importing/preview and video playback; the remaining features are still proposed.
 
 ### Filters and effects (real-time)
 
